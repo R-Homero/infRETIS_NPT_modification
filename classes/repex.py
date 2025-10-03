@@ -17,7 +17,7 @@ from infretis.core.tis import calc_cv_vector
 logger = logging.getLogger("main")  # pylint: disable=invalid-name
 logger.addHandler(logging.NullHandler())
 DATE_FORMAT = "%Y.%m.%d %H:%M:%S"
-
+DEBUG       = False
 
 def spawn_rng(rgen):
     """
@@ -333,6 +333,10 @@ class REPEX_state:
                 list(valid) + [0 for _ in range(self.n - self._offset)]
             )
         ens += self._offset
+        print(f"self.offset:    {self._offset}") if DEBUG else None
+        print(f"ens {ens}") if DEBUG else None
+        print(f"valid:          {valid}") if DEBUG else None
+        print(f"valid[ens]:     {valid[ens]}") if DEBUG else None
         assert valid[ens] != 0
         # invalidate last prob
         self._last_prob = None
@@ -521,6 +525,10 @@ class REPEX_state:
                 == 0
             )
 
+        print(f"offset:                 {offset}") if DEBUG else None
+        print(f"len(sorted_non_locked): {len(sorted_non_locked)}") if DEBUG else None
+        print(f"equal_minus:            {equal_minus}") if DEBUG else None
+        print(f"equal_pos:              {equal_pos}") if DEBUG else None
         equal = equal_minus and equal_pos
 
         out = np.zeros(shape=sorted_non_locked.shape, dtype="longdouble")
