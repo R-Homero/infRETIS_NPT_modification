@@ -234,6 +234,7 @@ class EngineBase(metaclass=ABCMeta):
                 self._copyfile(pos_file, out_file)
         else:
             logger.debug("Config: %s", (config,))
+            logger.info("Config: %s", (config,))
             self._extract_frame(pos_file, idx, out_file)
         return out_file
 
@@ -307,11 +308,13 @@ class EngineBase(metaclass=ABCMeta):
         # Also create a message file for inspecting progress:
         msg_file_name = os.path.join(self.exe_dir, f"msg-{name}.txt")
         logger.debug("Writing propagation progress to: %s", msg_file_name)
+        logger.info("Writing propagation progress to: %s", msg_file_name)
+
         msg_file = FileIO(
             msg_file_name, "w", OutputFormatter("MSG_File"), backup=False
         )
         msg_file.open()
-        msg_file.write(f"# Preparing propagation with {self.description}")
+        msg_file.write(f"# Setting propagation with {self.description}")
         msg_file.write("="*10)
         msg_file.write(f"Ensemble settings:")
         [msg_file.write(f"  -- {k}: {v}") for k,v in ens_set.items()]
@@ -320,6 +323,7 @@ class EngineBase(metaclass=ABCMeta):
         # initial_state = ensemble['system'].copy()
         # system = ensemble['system']
 
+        msg_file.write(f"# Selected config {system.config} ")
         initial_file = self.dump_frame(system, deffnm=prefix + "_conf")
         msg_file.write(f"# Initial frame: {initial_file}")
         logger.debug("Initial state: %s", system)
