@@ -209,11 +209,14 @@ def worker_initializer(counter):
     with counter.get_lock():  # Ensure that counter increment is thread-safe
         worker_id = counter.value
         counter.value += 1
-    fileh = logging.FileHandler(f"worker{worker_id}.log", mode="a")
-    log_levl = getattr(logging, "info".upper(), logging.INFO)
-    fileh.setLevel(log_levl)
-    fileh.setFormatter(get_log_formatter(log_levl))
-    logger.addHandler(fileh)
+    # fileh = logging.FileHandler(f"worker{worker_id}.log", mode="a")
+    log_levl_info = getattr(logging, "info".upper(), logging.INFO)
+
+    fileh_info = logging.FileHandler(f"worker{worker_id}.log", mode="a")
+    fileh_info.setLevel(log_levl_info)
+    fileh_info.setFormatter(get_log_formatter(log_levl_info))
+    logger.addHandler(fileh_info)
+
     logger.info("=============================")
     logger.info("Logging file for worker %s", worker_id)
     logger.info("=============================\n")
