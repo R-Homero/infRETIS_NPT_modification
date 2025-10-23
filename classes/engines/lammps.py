@@ -30,7 +30,7 @@ import shutil
 
 logger = logging.getLogger(__name__)  # pylint: disable=invalid-name
 logger.addHandler(logging.NullHandler())
-
+DEBUG = False
 #...................................................................................
 # # Let us define the LAMMPS commands PyRETIS will make use of:
 
@@ -122,6 +122,57 @@ VEL_SET = 'velocity        all set {} {} {}'
 # or "NULL". 
 #................................................................................... 
 
+def wc_lines(path):
+	wc_string 	= f"wc -l {path}"
+	out 		= subprocess.run(['wc','-l',path], capture_output=True, text=True, check=True).stdout
+	return int(out.split()[0])
+
+def sed_line(path,line_number):
+	if isinstance(line_number, int):
+		line_number = str(line_number)
+	out 			= subprocess.run(['sed', '-n', f'{line_number}p;{line_number}q', '--', path], capture_output=True, check=True,text=True).stdout
+	return int(out.split()[0])
+
+def awk_timesteps(path):
+	awk_string 	= "awk '/^ITEM: TIMESTEP$/{getline; print}'" + f' {path}'
+	out 		= subprocess.run(awk_string, shell=True, capture_output=True, text=True, check=True).stdout
+	return [int(i) for i in out.split()]
+
+def find_index(infile, steps_lines, given_frame,n_blocks):
+	fist_quarter_step 	= sed_line(infile,steps_lines[n_blocks//4])
+	second_quarter_step 	= sed_line(infile,steps_lines[n_blocks//2])
+	third_quarter_step 	= sed_line(infile,steps_lines[3*n_blocks//4])
+	last_element   		= sed_line(infile,steps_lines[-1])
+	if given_frame < fist_quarter_step:
+		print(f"Passed frame is in first quarter") if DEBUG else None
+		time_steps_ns 	= [sed_line(infile,s_i) for s_i in steps_lines[:n_blocks//4]]
+		index 			= time_steps_ns.index(given_frame)
+	elif given_frame == fist_quarter_step:
+		print(f"Passed frame is exactly at first quarter") if DEBUG else None
+		index 			= n_blocks//4
+	elif fist_quarter_step < given_frame < second_quarter_step:
+		print(f"Passed frame is in second quarter") if DEBUG else None
+		time_steps_ns 	= [sed_line(infile,s_i) for s_i in steps_lines[n_blocks//4:n_blocks//2]]
+		index 			= time_steps_ns.index(given_frame) + n_blocks//4
+	elif given_frame == second_quarter_step:
+		print(f"Passed frame is exactly at second quarter") if DEBUG else None
+		index 			= n_blocks//2
+	elif second_quarter_step < given_frame < third_quarter_step:
+		print(f"Passed frame is in third quarter") if DEBUG else None
+		time_steps_ns 	= [sed_line(infile,s_i) for s_i in steps_lines[n_blocks//2:3*n_blocks//4]]
+		index 			= time_steps_ns.index(given_frame) + n_blocks//2
+	elif given_frame == third_quarter_step:
+		print(f"Passed frame is exactly at third quarter") if DEBUG else None
+		index 			= 3*n_blocks//4
+	elif third_quarter_step < given_frame < last_element:
+		print(f"Passed frame is in fourth quarter") if DEBUG else None
+		time_steps_ns 	= [sed_line(infile,s_i) for s_i in steps_lines[3*n_blocks//4:]]
+		index 			= time_steps_ns.index(given_frame) + 3*n_blocks//4
+	elif given_frame == last_element:
+		print(f"Passed frame is exactly at last element") if DEBUG else None
+		index 			= n_blocks - 1
+	return index
+
 def write_lammpstrj(
     outfile: str,
     id_type: np.ndarray,
@@ -187,26 +238,46 @@ def read_lammpstrj(
         - The atoms are sorted according to their index, so that
             (index-based) order calculations are correct.
     """
-    block_size = n_atoms + 9
-    frame = 0
-    box = np.genfromtxt(infile, skip_header=block_size * frame + 5, max_rows=3)
-    #print(n_atoms,block_size,frame,block_size * frame + 5)
-    #print(box)
-    #print('-'*30)
-    #exit()
-    posvel = np.genfromtxt(
-        infile, skip_header=block_size * frame + 9, max_rows=n_atoms
-    )
-    id_sorted = np.argsort(posvel[:, 0])
-    if posvel.shape[1] > 8:
-        pos = posvel[id_sorted, 1:4]
-        vel = posvel[id_sorted, 4:7]
-        # id_type = self.get_atom_types(n_atoms)
-        id_type = get_atom_types(n_atoms, type_file)
+    # logger.info(f"Reading {infile}, frame {frame}, n_atoms {n_atoms}, type_file {type_file}")
+    frame_initial       = np.genfromtxt(infile, skip_header=1, max_rows=1, dtype=int)
+    columns             = np.genfromtxt(infile, skip_header=8,max_rows=1,dtype=None, encoding='utf-8',)[2:].tolist()
+    x_p, y_p, z_p       = columns.index('x'), columns.index('y'), columns.index('z')
+    vx_p, vy_p, vz_p    = columns.index('vx'), columns.index('vy'), columns.index('vz')
+    block_size          = n_atoms + 9
+    
+    #. Find correct frame to use genfromtxt .........................
+    if frame_initial != 0:
+        frame_passed    = frame
+        timestesps_file = awk_timesteps(infile)
+        frame 	        = int(timestesps_file.index(frame_passed))
+        if DEBUG:
+            frame_test  = np.genfromtxt(infile, skip_header=block_size * frame +1, max_rows=1)
+            print(f'Total steps in file: 	 {len(timestesps_file)}')
+            print(f"Frame in timestep list?: {frame_passed in timestesps_file}")
+            print(f"Timestep index:          {frame}")
+            print(f"Frame match:             {frame == frame_passed}")
+    #. ........................................................  
+    #task  
+    box                 = np.genfromtxt(infile, skip_header=block_size * frame + 5, max_rows=3)
+    posvel              = np.genfromtxt(infile, skip_header=block_size * frame + 9, max_rows=n_atoms)
+    # if posvel.ndim == 1:
+    #     print(f"Infile:       {infile}")
+    #     print(f"Passed frame: {frame_passed}")
+    #     print(f"Frame:        {frame}")
+    #     print(f"Box:          {box}")
+    #     print(f"posvel:       {posvel.shape}")
+    #     print(posvel)
+    #     raise ValueError("posvel is 1D. Check the input file format.")
+    id_sorted           = np.argsort(posvel[:, 0])
+    pos                 = posvel[np.ix_(id_sorted, [x_p, y_p, z_p])]
+    vel                 = posvel[np.ix_(id_sorted, [vx_p, vy_p, vz_p])]
+    if not columns[0] == columns[-1]:
+        # pos             = posvel[id_sorted, [x_p, y_p, z_p]]
+        # pos         = posvel[id_sorted, 1:4]
+        # vel         = posvel[id_sorted, 4:7]
+        id_type         = get_atom_types(n_atoms, type_file)
     else:
-        pos = posvel[id_sorted, 2:5]
-        vel = posvel[id_sorted, 5:8]
-        id_type = posvel[id_sorted, :2]
+        id_type         = posvel[id_sorted, :2]
 
     return id_type, pos, vel, box
 
@@ -861,16 +932,19 @@ class LAMMPSEngine(EngineBase):
                 sleep(self.sleep)
                 if exe.poll() is not None:
                     logger.debug("LAMMPS execution stopped")
+                    logger.info("LAMMPS execution stopped")
+                    msg_file.write("# LAMMPS execution stopped before trajectory file was created.")
                     break
 
             
             # frame_reader_initial = ReadAndProcessOnTheFly(traj_file, lammpstrj_reader)
             # frames_initial, _ = frame_reader_initial.read_and_process_content()
-            with open(traj_file, mode='r') as file_read:
-                total_lines = sum(1 for line in file_read)
+            # with open(traj_file, mode='r') as file_read:
+            #     total_lines = sum(1 for line in file_read)
             print(f'\t\t\t LAMMPS running:    {exe.poll() is None}')
             # print(f'\t\t\t\t Initial frames in file:  {len(frames_initial)}')
-            print(f'\t\t\t\t Lines in traj file:      {total_lines}')
+            # print(f'\t\t\t\t Lines in traj file:      {total_lines}')
+            
             # LAMMPS may have finished after last processing the files
             # or it may have crashed without writing to the files
             if exe.poll() is None or exe.returncode == 0:
@@ -916,7 +990,9 @@ class LAMMPSEngine(EngineBase):
                         order = self.calculate_order(
                             system, xyz=pos, vel=vel, box=box_original #box=box_original
                         )
-                        # print(f'\t\t\t\t\t\t Step: {step_nr}, Order: {order[0]:.4f}')
+                        print(f'\t\t\t\t\t\t Step: {step_nr}, Order: {order[0]:.4f}')
+                        if order[0] > 0.98:
+                            raise Exception(f'Order parameter too high. Check msg-file: {msg_file}')
 
                         msg_file.write(
                             f'{step_nr} {" ".join([str(j) for j in order])}'
@@ -938,11 +1014,8 @@ class LAMMPSEngine(EngineBase):
                                 os.killpg(os.getpgid(exe.pid), signal.SIGTERM)
                                 # wait for process to die, necessary for mpi
                                 exe.wait(timeout=360)
-                            logger.debug(
-                                "LAMMPS propagation ended at %i. Reason: %s",
-                                step_nr,
-                                status,
-                            )
+                            logger.debug("LAMMPS propagation ended at %i. Reason: %s",step_nr,status,)
+                            logger.info("LAMMPS propagation ended at %i. Reason: %s",step_nr,status,)
                             # exit while loop without reading additional data
                             iterations_after_stop = 2
                             lammps_was_terminated = True
@@ -955,20 +1028,20 @@ class LAMMPSEngine(EngineBase):
                     if exe.poll() is not None and iterations_after_stop <= 1:
                         iterations_after_stop += 1
             
-            sleep(self.sleep)
-            return_code = exe.returncode
-            print('\t\t\t' + '.'*30)
-            cp_traj_file = os.path.join(self.exe_dir, f"copy_{name}.{self.ext}")
-            shutil.copy(traj_file, cp_traj_file)
-            frame_reader_final = ReadAndProcessOnTheFly(cp_traj_file, lammpstrj_reader)
-            frames_final, _ = frame_reader_final.read_and_process_content()
-            with open(cp_traj_file, mode='r') as file_read:
-                lines_of_traj = sum(1 for line in file_read)
-            print(f'\t\t\t LAMMPS running:        {exe.poll() is None}')
-            print(f'\t\t\t\t Final frames in file:  {len(frames_final)}')
-            print(f'\t\t\t\t Lines in traj file:    {lines_of_traj}')
-            print(f'\t\t\t Return code:           {return_code}')
-            print(f'\t\t\t Return is not None:    {return_code is not None}')
+            # sleep(self.sleep)
+            # return_code = exe.returncode
+            # print('\t\t\t' + '.'*30)
+            # cp_traj_file = os.path.join(self.exe_dir, f"copy_{name}.{self.ext}")
+            # shutil.copy(traj_file, cp_traj_file)
+            # frame_reader_final = ReadAndProcessOnTheFly(cp_traj_file, lammpstrj_reader)
+            # frames_final, _ = frame_reader_final.read_and_process_content()
+            # with open(cp_traj_file, mode='r') as file_read:
+            #     lines_of_traj = sum(1 for line in file_read)
+            # print(f'\t\t\t LAMMPS running:        {exe.poll() is None}')
+            # print(f'\t\t\t\t Final frames in file:  {len(frames_final)}')
+            # print(f'\t\t\t\t Lines in traj file:    {lines_of_traj}')
+            # print(f'\t\t\t Return code:           {return_code}')
+            # print(f'\t\t\t Return is not None:    {return_code is not None}')
             print(f'\t\t\t LAMMPS_was_terminated: {lammps_was_terminated}')
             if return_code != 0 and not lammps_was_terminated:
                 logger.error(
@@ -1008,7 +1081,6 @@ class LAMMPSEngine(EngineBase):
         print(f'\t\t\t Status:            {status}')
         logger.info(f"Propagation finished after {(step_nr + 1) * self.subcycles} LAMMPS steps")
         logger.info(f"Updating path with {len(energy.get('KinEng', []))} elements")
-
 
         end = (step_nr + 1) * self.subcycles
         ekin: Union[np.ndarray, list[float]] = energy.get("KinEng", [])
