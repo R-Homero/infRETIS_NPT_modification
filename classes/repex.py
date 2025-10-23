@@ -17,7 +17,7 @@ from infretis.core.tis import calc_cv_vector
 logger = logging.getLogger("main")  # pylint: disable=invalid-name
 logger.addHandler(logging.NullHandler())
 DATE_FORMAT = "%Y.%m.%d %H:%M:%S"
-DEBUG       = False
+DEBUG       = True
 
 def spawn_rng(rgen):
     """
@@ -333,10 +333,11 @@ class REPEX_state:
                 list(valid) + [0 for _ in range(self.n - self._offset)]
             )
         ens += self._offset
-        print(f"self.offset:    {self._offset}") if DEBUG else None
-        print(f"ens {ens}") if DEBUG else None
-        print(f"valid:          {valid}") if DEBUG else None
-        print(f"valid[ens]:     {valid[ens]}") if DEBUG else None
+        if DEBUG:
+            print(f"self.offset:    {self._offset}")
+            print(f"ens {ens}")
+            print(f"valid:          {valid}")
+            print(f"valid[ens]:     {valid[ens]}")
         assert valid[ens] != 0
         # invalidate last prob
         self._last_prob = None
@@ -871,6 +872,7 @@ class REPEX_state:
                     to_print = f"p{live:02.0f} |\t"
                 elif isinstance(live, str):
                     to_print = f"p{int(live):02.0f} |\t"
+                to_print = "".join(to_print) if isinstance(to_print, list) else to_print
                 logger.info(
                     to_print + "".join(["- " for j in range(self.n - 1)]) + "|"
                 )
@@ -889,7 +891,7 @@ class REPEX_state:
         logger.info("--------------------------------------------------")
         logger.info(f"live trajs: {live_trajs} after {stopping} cycles")
         logger.info("==================================================")
-        logger.info("xxx | 000        001     002     003     004     |")
+        logger.info("xxx | 000        001     002     003     004     005     006     007     008     009     |")
         logger.info("--------------------------------------------------")
         # [print(key) for key in self.traj_data.keys()]
         # raise Exception("debug print_end")
