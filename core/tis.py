@@ -599,13 +599,14 @@ def wire_fencing(
         logger.info(f"Interfaces L: {min(wf_int)}, R: {max(wf_int)}")
         logger.info(f"Path start <= L: {trial_seg.phasepoints[0].order[0] <= min(wf_int)} end <= L: {trial_seg.phasepoints[-1].order[0] <= min(wf_int)}")
         logger.info(f"Path start >= R: {trial_seg.phasepoints[0].order[0] >= max(wf_int)} end >= R: {trial_seg.phasepoints[-1].order[0] >= max(wf_int)}")
-        logger.info(
-            f"Jump {i}, len {trial_seg.length}, status "+ f"{status}, intf: {start} {end}")
+        logger.info(f"Jump {i}, len {trial_seg.length}, status "+ f"{status}, intf: {start} {end}")
         if not success:
             # This handles R to R (start_cond = L) paths. Counter + 1, no ups.
             logger.debug("Wire Fencing Fail.")
+            logger.info(f"Wire Fencing Fail.")
         else:
             logger.debug("Acceptable Wire Fence link.")
+            logger.info(f"Acceptable Wire Fence link.")
             succ_seg += 1
             new_segment = trial_seg.copy()
     if succ_seg == 0:
@@ -1035,6 +1036,9 @@ def retis_swap_zero(
     # We generate from the first point of the path in [0^+]:
     logger.info("Swapping [0^-] <-> [0^+]")
     logger.info("Creating path for [0^-]")
+    logger.info("path_old1 length %d", path_old1.length)
+    logger.info("path_old1.phasepoints[0] %s", path_old1.phasepoints[0])
+    logger.info("path_old1 config %s", path_old1.phasepoints[0].config)
     # system = path_ensemble1.last_path.phasepoints[0].copy()
     shpt_copy = path_old1.phasepoints[0].copy()
     # shpt_copy2 = path_old1.phasepoints[0].copy()
