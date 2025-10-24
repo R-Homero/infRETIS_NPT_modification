@@ -19,7 +19,7 @@ logger.addHandler(logging.NullHandler())
 
 
 ENGINES: dict = {}
-
+DEBUG = False
 
 def def_globals(config):
     """Define global engine and orderparameter variables.
@@ -93,9 +93,10 @@ def run_md(md_items: Dict[str, Any]) -> Dict[str, Any]:
     # [print(key,md_items[key]) for key in md_items.keys()]
     # raise Exception("run_md exception.")
     #exit(1)
-    print('\n')
-    print('-'*30)
-    print('----------- Run MD -----------')
+    if DEBUG:
+        print('\n')
+        print('-'*30)
+        print('----------- Run MD -----------')
 
     md_items["wmd_start"] = time.time()
     system_temperature = md_items["temperature"]
@@ -103,13 +104,14 @@ def run_md(md_items: Dict[str, Any]) -> Dict[str, Any]:
     # perform the hw move:
     picked = md_items["picked"]
     _, trials, status = select_shoot(picked,system_temperature=system_temperature, type_file=md_items["atom_types"])
-    print('\t' + '- - - - - - - - - - - - - - - -')
-    print('\t' + 'Result')
-    print('\t\t' + f'Status: {status}')
-    print('\t\t' + f'Trials: {len(trials)}')
+    if DEBUG:
+        print('\t' + '- - - - - - - - - - - - - - - -')
+        print('\t' + 'Result')
+        print('\t\t' + f'Status: {status}')
+        print('\t\t' + f'Trials: {len(trials)}')
     
-    for i_trial in range(len(trials)):
-        print('\t\t\t' + f'  -- Trial {i_trial+1} maxlen {trials[i_trial].length}')
+        for i_trial in range(len(trials)):
+            print('\t\t\t' + f'  -- Trial {i_trial+1} maxlen {trials[i_trial].length}')
     # Record data
     for trial, ens_num in zip(trials, picked.keys()):
         log_mdlogs(picked[ens_num]["exe_dir"])
@@ -329,10 +331,10 @@ def select_shoot(
     # logger.info("Picked ensembles and paths:")
     # [logger.info(f"{key} : {val}") for key, val in picked.items()]
     # Set mdrun, rng, then clean_up.
-    
-    print('\t 1. Select Shoot ' + '-'*10)
-    print('\t\t\t' + f'Engines keys: {[key_p for key_p in engines.keys()]}')
-    print('\t\t\t' + f'Picked keys: {[pens_p for pens_p in picked.keys()]}')
+    if DEBUG:
+        print('\t 1. Select Shoot ' + '-'*10)
+        print('\t\t\t' + f'Engines keys: {[key_p for key_p in engines.keys()]}')
+        print('\t\t\t' + f'Picked keys: {[pens_p for pens_p in picked.keys()]}')
 
     for key, ens_num in zip(engines.keys(), picked.keys()):
         # print('\t' +f'     -- Engine key: {key}, Ens num: {ens_num}')
@@ -344,7 +346,7 @@ def select_shoot(
                 engine.rgen = pens["rgen-eng"]
             engine.clean_up()
 
-    print('\t\t\t' + f'Number of picked: {len(picked)}' + '\n')
+    print('\t\t\t' + f'Number of picked: {len(picked)}' + '\n') if DEBUG else None
 
     if len(picked) == 1:
         pens = next(iter(picked.values()))
@@ -568,8 +570,9 @@ def wire_fencing(
     n_frames, new_segment = wirefence_weight_and_pick(
         trial_path, wf_int[0], wf_int[2], return_seg=True, ens_set=ens_set
     )
-    print(f"intf_cap: {intf_cap}, wf_int: {wf_int}")
-    print(f"n_frames: {n_frames}, new_segment length: {new_segment.length}")
+    if DEBUG:
+        print(f"intf_cap: {intf_cap}, wf_int: {wf_int}")
+        print(f"n_frames: {n_frames}, new_segment length: {new_segment.length}")
     # raise Exception("wire_fencing exception.")
     # Check if no frames to shoot from
     if n_frames == 0:
@@ -846,12 +849,13 @@ def prepare_shooting_point(
     # orderp = engine.calculate_order(shpt_copy)
     orderp = shpt_copy.order
     
-    print('\t 5. Prepare shooting point ' + '-'*10)
-    print('\t\t\t' + f'Engine:         {engine.name}')
-    print('\t\t\t' + f'Old order:      {shooting_point.order}')
-    print('\t\t\t' + f'New order:      {orderp}')
-    # print(f'New order:      {shpt_copy.order}')
-    print('\t\t\t' + f'Index:          {idx}'+'\n')
+    if DEBUG:
+        print('\t 5. Prepare shooting point ' + '-'*10)
+        print('\t\t\t' + f'Engine:         {engine.name}')
+        print('\t\t\t' + f'Old order:      {shooting_point.order}')
+        print('\t\t\t' + f'New order:      {orderp}')
+        # print(f'New order:      {shpt_copy.order}')
+        print('\t\t\t' + f'Index:          {idx}'+'\n')
     # raise Exception("prepare_shooting_point exception.")
     # shpt_copy.order = orderp
     # return shpt_copy, idx, dek
@@ -909,15 +913,16 @@ def check_kick(
     
     
     # print('-.'* 10)
-    print('\t 6. Check kick ' + '-'*10)
-    print('\t\t\t' + f'Shooting point: {shooting_point}')
-    print('\t\t\t' + f'Interfaces:     {interfaces}')
-    print('\t\t\t' + f'Left:           {left}')
-    print('\t\t\t' + f'Order of kick:  {shooting_point.order[0]}')
-    print('\t\t\t' + f'Right:          {right}')
-    print('\t\t\t' + f"Aimless:        {tis_settings['aimless']}")
-    print('\t\t\t' + f'{left} <= {shooting_point.order[0]} < {right}')
-    print('\t\t\t' + f'test:           {left <= shooting_point.order[0] < right}')
+    if DEBUG:
+        print('\t 6. Check kick ' + '-'*10)
+        print('\t\t\t' + f'Shooting point: {shooting_point}')
+        print('\t\t\t' + f'Interfaces:     {interfaces}')
+        print('\t\t\t' + f'Left:           {left}')
+        print('\t\t\t' + f'Order of kick:  {shooting_point.order[0]}')
+        print('\t\t\t' + f'Right:          {right}')
+        print('\t\t\t' + f"Aimless:        {tis_settings['aimless']}")
+        print('\t\t\t' + f'{left} <= {shooting_point.order[0]} < {right}')
+        print('\t\t\t' + f'test:           {left <= shooting_point.order[0] < right}')
     # raise Exception("check_kick exception.")
     #! Uncomment these lines later ----------- 
     if not left <= shooting_point.order[0] < right:
@@ -933,7 +938,7 @@ def check_kick(
     if tis_settings['aimless']: # EDITED
     # if aimless_selection: # EDITED
         accept_kick = metropolis_accept_reject(rgen, shooting_point, denthalp, vol_old, vol_new,nparticles)
-        print('\t\t\tAccepted kick:'+str(accept_kick)+'\n')
+        print('\t\t\tAccepted kick:'+str(accept_kick)+'\n') if DEBUG else None
         # If one wish to implement a bias call, this can be done here.
         if not accept_kick:
             trial_path.append(shooting_point)
@@ -1065,10 +1070,11 @@ def retis_swap_zero(
     engine1.dump_phasepoint(phase_point, "second")
     path0.append(phase_point)
 
-    print('-.'*15)
-    print('------ RETIS swap 0- ------')
-    print(f'Max length 0- : {maxlen0}')
-    print(f'Path length 0-: {path0.length}')
+    if DEBUG:
+        print('-.'*15)
+        print('------ RETIS swap 0- ------')
+        print(f'Max length 0- : {maxlen0}')
+        print(f'Path length 0-: {path0.length}')
     #* added line 
     logger.info("Length %d", path0.length)
     # raise Exception('Debugging')
