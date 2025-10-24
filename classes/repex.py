@@ -165,6 +165,17 @@ class REPEX_state:
         """Retrieve workers from config dict."""
         return self.config["runner"]["workers"]
 
+    @property
+    def maxop(self):
+        """Get the maximum orderparameter seen during the simulation."""
+        return self.config["current"].get("maxop", -float("inf"))
+
+    @maxop.setter
+    def maxop(self, val):
+        """Update the maximum orderpameter seen during the sumulation."""
+        if self.config["output"]["keep_maxop_trajs"]:
+            self.config["current"]["maxop"] = val
+            
     def pick(self):
         """Pick path and ens."""
         prob = self.prob.astype("float64").flatten()
