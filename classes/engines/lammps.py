@@ -1042,7 +1042,7 @@ class LAMMPSEngine(EngineBase):
             # print(f'\t\t\t\t Lines in traj file:    {lines_of_traj}')
             # print(f'\t\t\t Return code:           {return_code}')
             # print(f'\t\t\t Return is not None:    {return_code is not None}')
-            print(f'\t\t\t LAMMPS_was_terminated: {lammps_was_terminated}')
+            # print(f'\t\t\t LAMMPS_was_terminated: {lammps_was_terminated}')
             if return_code != 0 and not lammps_was_terminated:
                 logger.error(
                     "Execution of external program (%s) failed!",
@@ -1073,12 +1073,13 @@ class LAMMPSEngine(EngineBase):
         msg_file.write(f"# Reading energies from: {energy_file}")
         energy = read_energies(energy_file)
 
-        print('\t\t\t' + '.'*30)
-        print(f'\t\t\t Read energies from:log.lammps')
-        print(f'\t\t\t Steps done:        {(step_nr + 1) * self.subcycles}')
-        print(f'\t\t\t Path updated with: {len(energy.get("KinEng", []))} elements')
-        print(f'\t\t\t Success:           {success}')
-        print(f'\t\t\t Status:            {status}')
+        if DEBUG:
+            print('\t\t\t' + '.'*30)
+            print(f'\t\t\t Read energies from:log.lammps')
+            print(f'\t\t\t Steps done:        {(step_nr + 1) * self.subcycles}')
+            print(f'\t\t\t Path updated with: {len(energy.get("KinEng", []))} elements')
+            print(f'\t\t\t Success:           {success}')
+            print(f'\t\t\t Status:            {status}')
         logger.info(f"Propagation finished after {(step_nr + 1) * self.subcycles} LAMMPS steps")
         logger.info(f"Updating path with {len(energy.get('KinEng', []))} elements")
 
@@ -1089,7 +1090,7 @@ class LAMMPSEngine(EngineBase):
         enthalpy: Union[np.ndarray, list[float]] = energy.get("Enthalpy", [])
         path.update_energies(ekin[:end], vpot[:end], enthalpy=enthalpy[:end], volume=volume[:end])
         
-        print(f'\t\t\t Path length:        {path.length}\n')
+        print(f'\t\t\t Path length:        {path.length}\n') if DEBUG else None
         logger.info(f"Path length: {path.length}")
         # # .! check if we have enthalpy and volume
         # if "Volume" in energy and "Enthalpy" in energy:
@@ -1256,20 +1257,18 @@ class LAMMPSEngine(EngineBase):
             kin_new     = system.ekin
             enth_new    = system.enthalpy
             vol_new     = system.volume
-            # print('-.'* 10)
-            print('\t 4. Modify Velocities enthalpy ' + '-'*10)
-            print('\t\t\t' + f"Pos:' {str(pos).split('/')[-2]}/{str(pos).split('/')[-1]}")
-            print('\t\t\t' + f"Shooting point: {str(conf_out).split('/')[-2]}/{str(conf_out).split('/')[-1]}")
-            # print('\n')
-            print('\t\t\t' + f'Data from lammps.log')
-            # [print(f'{key}: {value[0]}') for key, value in energy_read.items()]
-            # print('\n')
-            print('\t\t\t\t' + f'Enthalpy0:{enth_old}')
-            print('\t\t\t\t' + f'Volume0:  {vol_old}')
-            print('\t\t\t\t' + f'Enthalpy: {enth_new}')
-            print('\t\t\t\t' + f'Volume:   {vol_new}')
-            print('\t\t\t\t' + f'Kinetic:  {kin_new}' + '\n')
-            # raise ValueError('Test modify velocities enthalpy')
+            if DEBUG:
+                print('\t 4. Modify Velocities enthalpy ' + '-'*10)
+                print('\t\t\t' + f"Pos:' {str(pos).split('/')[-2]}/{str(pos).split('/')[-1]}")
+                print('\t\t\t' + f"Shooting point: {str(conf_out).split('/')[-2]}/{str(conf_out).split('/')[-1]}")
+                print('\t\t\t' + f'Data from lammps.log')
+                # [print(f'{key}: {value[0]}') for key, value in energy_read.items()]
+                # print('\n')
+                print('\t\t\t\t' + f'Enthalpy0:{enth_old}')
+                print('\t\t\t\t' + f'Volume0:  {vol_old}')
+                print('\t\t\t\t' + f'Enthalpy: {enth_new}')
+                print('\t\t\t\t' + f'Volume:   {vol_new}')
+                print('\t\t\t\t' + f'Kinetic:  {kin_new}' + '\n')
             if kin_old is None:
                 dek = float('inf')
             if enth_old is None:
@@ -1314,7 +1313,7 @@ class LAMMPSEngine(EngineBase):
             The name of the trajectory created by LAMMPS in this run.
 
         """
-        print('\t 2. Run lammps enthalpy' + '-'*10)
+        print('\t 2. Run lammps enthalpy' + '-'*10) if DEBUG else None
 
         logger.debug('Adding input files for LAMMPS.')
         #* Things to do in this function:
@@ -1345,8 +1344,9 @@ class LAMMPSEngine(EngineBase):
         input_file = '{}.in'.format(name)
         script_file = os.path.join(self.exe_dir, input_file)
         
-        print('\t' + f'   Input path: {self.exe_dir}')
-        print('\t' + f'   Input file: {input_file}' + '\n')
+        if DEBUG:
+            print('\t' + f'   Input path: {self.exe_dir}')
+            print('\t' + f'   Input file: {input_file}' + '\n')
         #task remake input file write. Variables not recognized
         # raise ValueError('Test') 
         # Create the input file we will use or running LAMMPS:
@@ -1480,10 +1480,11 @@ class LAMMPSEngine(EngineBase):
             '# Running LAMMPS in folder: {}'.format(self.exe_dir)
         )
         # order, energy, traj,_,_,_ = self.run_lammps(system, settings, name)
-        print('.'*15)
-        print(f'Propagating with LAMMPS, filename: {name}')
         order, energy, traj, _, _, _ = self.run_lammps_enthalpy(system, settings, name)
-        print('Done running '+str(name)+'\n')
+        if DEBUG:
+            print('.'*15)
+            print(f'Propagating with LAMMPS, filename: {name}')
+            print('Done running '+str(name)+'\n')
         msg_file.write('# Done running LAMMPS, adding points to path.')
         for i, orderi in enumerate(order[1:]):
             phase_point = system.copy()
