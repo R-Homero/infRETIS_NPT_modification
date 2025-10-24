@@ -1029,7 +1029,7 @@ class LAMMPSEngine(EngineBase):
                         iterations_after_stop += 1
             
             # sleep(self.sleep)
-            # return_code = exe.returncode
+            return_code = exe.returncode
             # print('\t\t\t' + '.'*30)
             # cp_traj_file = os.path.join(self.exe_dir, f"copy_{name}.{self.ext}")
             # shutil.copy(traj_file, cp_traj_file)
