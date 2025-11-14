@@ -1361,8 +1361,8 @@ class LAMMPSEngine(EngineBase):
         ]
         cmd.extend(cmd_arguments)
         logger.debug('Executing LAMMPS "%s".', name)   
-        
         cmd_string = " ".join(cmd)
+        cmd_string = " ".join(self.lmp_command + cmd_arguments)
         proc = subprocess.Popen([cmd_string],shell=True,cwd=self.exe_dir)
         proc.wait()
         
